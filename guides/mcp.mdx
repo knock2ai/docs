@@ -7,7 +7,7 @@ The Knock2 MCP server lets an AI assistant work with your workspace directly: as
 
 It is a remote MCP server over Streamable HTTP, hosted by Knock2:
 
-```
+```text
 https://api.knock2.ai/mcp/
 ```
 
@@ -123,11 +123,11 @@ Drafting and sending are separate steps on purpose: a draft is reviewable, a sen
 
 **CRM**
 
-`add_contact_to_hubspot`, `add_contact_to_salesforce_lead`, `add_contact_to_salesforce_contact`, `add_contact_to_attio`, `add_contact_to_unify`, `refresh_crm_deals`
+`add_contact_to_hubspot`, `add_contact_to_salesforce_lead`, `add_contact_to_salesforce_contact`, `add_contact_to_attio`, `add_contact_to_unify`
 
 **Enrichment**
 
-`enrich_contact`, `enrich_account`, `validate_email`, `find_buying_committee`
+`enrich_contact`, `enrich_account`, `validate_email`, `find_buying_committee`, `refresh_crm_deals`
 
 **Notifications**
 
@@ -169,7 +169,7 @@ The Knock2 dashboard ships a library of prompts that have been run against real 
 
 A good first prompt:
 
-```
+```text
 Call get_workspace_context to load our ICP, key pages, buying committee
 roles and connected destinations, and summarise what you found.
 ```
