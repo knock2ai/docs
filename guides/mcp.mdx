@@ -1,0 +1,185 @@
+---
+title: "Knock2 MCP server"
+description: "Connect your Knock2 workspace to Claude, Claude Code, Cursor and other MCP clients to query visitor data and take action in plain language."
+---
+
+The Knock2 MCP server lets an AI assistant work with your workspace directly: ask who visited your site, break traffic down by industry or campaign, enrich a contact, push someone to your CRM, or build a Play — in plain language, without leaving the assistant.
+
+It is a remote MCP server over Streamable HTTP, hosted by Knock2:
+
+```text
+https://api.knock2.ai/mcp/
+```
+
+<Note>
+  The trailing slash is required. `https://api.knock2.ai/mcp` redirects, and some MCP clients treat a redirect on connect as a failure.
+</Note>
+
+Everything the server returns is scoped to the workspace you signed in to. You never pass a workspace identifier — the server resolves it from your credentials on every request.
+
+## Connect
+
+<Tabs>
+  <Tab title="Claude">
+    For Claude on the web and the Claude desktop app. No API key needed — you sign in to Knock2 as part of the setup.
+
+    <Steps>
+      <Step title="Open Claude settings">
+        Go to **Settings → Connectors** in Claude.
+      </Step>
+      <Step title="Add a custom connector">
+        Click **Add custom connector** and paste `https://api.knock2.ai/mcp/` as the URL.
+      </Step>
+      <Step title="Sign in to Knock2">
+        Claude opens a Knock2 sign-in page. Sign in with the email you use for the dashboard, review the permissions you are granting, and approve.
+      </Step>
+    </Steps>
+
+    You can copy the URL straight from **Settings → MCP** in the Knock2 dashboard.
+  </Tab>
+
+  <Tab title="Claude Code">
+    Create an API key at **Settings → MCP** in the Knock2 dashboard, then run:
+
+    ```bash
+    claude mcp add knock2 --transport http "https://api.knock2.ai/mcp/" --header "Authorization: Bearer YOUR_API_KEY"
+    ```
+  </Tab>
+
+  <Tab title="Cursor, Windsurf and others">
+    Create an API key at **Settings → MCP** in the Knock2 dashboard, then add the server to your client's MCP config:
+
+    ```json
+    {
+      "mcpServers": {
+        "knock2": {
+          "url": "https://api.knock2.ai/mcp/",
+          "headers": {
+            "Authorization": "Bearer YOUR_API_KEY"
+          }
+        }
+      }
+    }
+    ```
+
+    Config file locations:
+
+    - **Cursor** — `.cursor/mcp.json` (per project) or `~/.cursor/mcp.json` (global)
+    - **Windsurf** — `~/.codeium/windsurf/mcp_config.json`
+    - **Claude Desktop** — `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS, `%APPDATA%\Claude\claude_desktop_config.json` on Windows
+
+    An API key is shown once, when you create it. Store it somewhere safe; if you lose it, revoke it and create another. Each workspace can hold up to five keys.
+  </Tab>
+</Tabs>
+
+## Permissions
+
+A connection starts read-only. Reading covers contacts, accounts, visitor activity and your Plays.
+
+Anything that writes is a separate permission you grant explicitly — when you approve the connector, or per key at **Settings → MCP**:
+
+| Permission | What it allows |
+| --- | --- |
+| Draft touches | Draft one-off emails and LinkedIn messages. Drafting sends nothing. |
+| Send email | Send drafted emails from your connected mailbox. |
+| Send on LinkedIn | Send connection requests and messages from your connected LinkedIn account. |
+| Add to sequences | List and add contacts to sequences in Apollo, Outreach, Lemlist, HeyReach, Instantly, Smartlead and Amplemarket. |
+| Push to CRM | Add contacts to HubSpot, Salesforce, Attio and Unify. |
+| Enrich | Enrich contacts and accounts, find buying committees, validate emails and refresh CRM deals. Uses credits. |
+| Send to Slack and webhooks | Post a contact to Slack or fire a webhook. |
+| Manage Plays | Create, edit, turn on or off, and delete Plays. |
+
+<Note>
+  Only a workspace admin can grant a write permission. If you connect as a team member, the connection is read-only however the request was made — letting any teammate hand an assistant the ability to email your prospects is a workspace-wide decision, not a personal one.
+</Note>
+
+Writes that reach another system — your CRM, your sequencer, Slack, your mailbox, LinkedIn — run on the accounts you have already connected to Knock2, using the credentials you gave us. The MCP server does not ask you for a third-party credential and does not proxy anyone else's API.
+
+## What the assistant can do
+
+Forty tools, grouped by what they are for.
+
+**Look at visitors**
+
+`search_contacts`, `search_accounts`, `get_contact_details`, `get_account_details`, `get_visitor_activity`, `get_visitor_summary`, `get_visitor_breakdown`
+
+Use `get_visitor_summary` for "how many visited" questions and `get_visitor_breakdown` for "break this down by…" or "compare these two periods" — both answer from one query over the whole period, rather than counting a page of search results.
+
+**Understand the workspace**
+
+`get_workspace_context`, `get_action_quota_status`
+
+`get_workspace_context` loads your real ICP, key pages, buying-committee roles and connected destinations, so you don't have to restate them in every conversation. Worth calling once at the start.
+
+**Outreach**
+
+`create_one_off_touch`, `send_email_touch`, `send_linkedin_connection`, `send_linkedin_message`, `check_and_connect_linkedin`
+
+Drafting and sending are separate steps on purpose: a draft is reviewable, a send is not reversible.
+
+**Sequences and campaigns**
+
+`list_sequences_and_campaigns`, plus `add_contact_to_…` for Apollo, Outreach, Lemlist, HeyReach, Instantly, Smartlead and Amplemarket.
+
+**CRM**
+
+`add_contact_to_hubspot`, `add_contact_to_salesforce_lead`, `add_contact_to_salesforce_contact`, `add_contact_to_attio`, `add_contact_to_unify`
+
+**Enrichment**
+
+`enrich_contact`, `enrich_account`, `validate_email`, `find_buying_committee`, `refresh_crm_deals`
+
+**Notifications**
+
+`send_contact_to_slack`, `send_webhook`
+
+`send_webhook` posts only to a webhook endpoint already saved in your workspace, chosen by its ID. It will not post to an arbitrary URL, including one that appeared in a page or a record the assistant was reading.
+
+**Plays**
+
+`list_plays`, `get_play`, `create_play`, `update_play`, `set_play_active`, `delete_play`
+
+A Play created through MCP is always created switched off. Review it in the dashboard, then arm it with `set_play_active` — a Play that sends continuously should not start sending because a conversation went one turn further than you expected.
+
+## Limits
+
+**Daily action limits.** Every write is counted against a daily cap for the connection that made it, resetting at midnight UTC. An action that fails is refunded.
+
+| Action | Default daily limit |
+| --- | --- |
+| Send email | 50 |
+| Send on LinkedIn | 25 |
+| Add to a sequence | 200 |
+| Draft a touch | 200 |
+| CRM write | 100 |
+| Slack or webhook | 100 |
+| Enrichment | 200 |
+| Play create, update or activate | 20 |
+| Find buying committee | No daily cap — governed by credits |
+
+Ask the assistant to call `get_action_quota_status` to see what is left before starting a batch.
+
+**Credits.** Enrichment spends workspace credits at the same rates as the rest of Knock2: 1 credit per contact enrichment, 1 per account enrichment, 0.5 per email validation, and 2 credits per *new* contact a buying-committee search finds — a search that finds nobody new costs nothing.
+
+**Rate limit.** 60 requests per minute per connection, with a short burst allowance.
+
+## Example prompts
+
+The Knock2 dashboard ships a library of prompts that have been run against real workspaces, at **Settings → MCP → Recipes** — campaign scorecards, surging accounts, silent evaluators, committee forming, and weekly or monthly review routines you can paste straight in.
+
+A good first prompt:
+
+```text
+Call get_workspace_context to load our ICP, key pages, buying committee
+roles and connected destinations, and summarise what you found.
+```
+
+## Troubleshooting
+
+**The client says the server was not found.** Check the trailing slash: the URL is `https://api.knock2.ai/mcp/`.
+
+**The assistant can read but every action is refused.** The connection has no write permissions. If you are a workspace admin, remove the connector and add it again, approving the actions you want; if you are not, ask an admin. For an API key, edit its permissions at **Settings → MCP**.
+
+**An action is refused for quota.** You have hit that day's cap for that kind of action. It resets at midnight UTC.
+
+**Nothing works after a permissions change.** Tokens cache for a few minutes. Give it five, then reconnect.
